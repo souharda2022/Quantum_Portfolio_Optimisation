@@ -1,0 +1,34 @@
+==========================================================
+  HOW TO ADD THESE FILES TO YOUR EXISTING ZIP PROJECT
+==========================================================
+
+STEP 1: Extract your existing zip
+    quantum_portfolio_project.zip → quantum_portfolio_project/
+
+STEP 2: Copy files from this folder into the project root:
+
+    dashboard.html  → quantum_portfolio_project/dashboard.html
+
+STEP 3: Open dashboard.html directly in any browser
+    - Double-click the file in File Explorer
+    - Or in VS Code: right-click → Open with Live Server
+    - No server needed — it's a standalone HTML file
+
+STEP 4: Final folder structure should look like:
+    quantum_portfolio_project/
+    ├── main.py
+    ├── requirements.txt
+    ├── README.md
+    ├── dashboard.html          ← NEW (interactive frontend)
+    ├── data/
+    │   └── stocks.csv
+    ├── classical/
+    │   └── classical_optimizer.py
+    ├── quantum/
+    │   └── quantum_optimizer.py
+    ├── visualization/
+    │   └── plots.py
+    └── output/
+        └── (all .png and .gif files after running main.py)
+
+==========================================================

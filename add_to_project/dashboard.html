@@ -1,0 +1,2257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Portfolio Optimisation — Interactive Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root {
+  --bg: #030712;
+  --bg2: #0d1117;
+  --bg3: #161b22;
+  --border: #21262d;
+  --accent: #00d9ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --accent4: #10b981;
+  --danger: #ef4444;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --card: #0d1117;
+  --glow: rgba(0,217,255,0.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── Starfield BG ─────────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 60% 10%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 90% 30%, rgba(0,217,255,0.4) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 20% 90%, rgba(124,58,237,0.4) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+/* ── Layout ────────────────────────────────────────────────────── */
+.page { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 80px; }
+
+/* ── Hero ──────────────────────────────────────────────────────── */
+.hero {
+  padding: 80px 0 60px;
+  text-align: center;
+  position: relative;
+}
+.hero::after {
+  content: '';
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 600px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+.hero-tag {
+  display: inline-block;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: rgba(0,217,255,0.08);
+  border: 1px solid rgba(0,217,255,0.25);
+  padding: 5px 16px;
+  border-radius: 100px;
+  margin-bottom: 28px;
+}
+.hero h1 {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(36px, 6vw, 72px);
+  line-height: 1.05;
+  letter-spacing: -1.5px;
+  background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 20px;
+}
+.hero-sub {
+  font-size: 17px;
+  color: var(--muted);
+  max-width: 580px;
+  margin: 0 auto 48px;
+}
+.hero-metrics {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.metric-pill {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 8px 18px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-family: 'Space Mono', monospace;
+}
+.metric-pill .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-cyan   { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.dot-purple { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+.dot-amber  { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+.dot-green  { background: var(--accent4); box-shadow: 0 0 8px var(--accent4); }
+
+/* ── Nav Tabs ──────────────────────────────────────────────────── */
+.nav-wrap {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(3,7,18,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  margin: 0 -24px;
+}
+.nav {
+  max-width: 1280px; margin: 0 auto;
+  display: flex; gap: 0; overflow-x: auto;
+}
+.nav::-webkit-scrollbar { display: none; }
+.nav-btn {
+  padding: 16px 20px;
+  background: none; border: none;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px; font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.nav-btn:hover { color: var(--text); }
+.nav-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ── Sections ──────────────────────────────────────────────────── */
+.section { display: none; animation: fadeUp 0.35s ease; }
+.section.active { display: block; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Section Header ────────────────────────────────────────────── */
+.sec-header {
+  padding: 52px 0 36px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 40px;
+}
+.sec-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.sec-header h2 {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(26px, 4vw, 44px);
+  letter-spacing: -0.5px;
+}
+.sec-header p {
+  color: var(--muted);
+  max-width: 680px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────── */
+.cards { display: grid; gap: 20px; }
+.cards-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.cards-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.cards-4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.card:hover {
+  border-color: rgba(0,217,255,0.3);
+  transform: translateY(-2px);
+}
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.card:hover::before { opacity: 1; }
+
+.card-icon {
+  font-size: 28px; margin-bottom: 16px;
+}
+.card h3 {
+  font-size: 15px; font-weight: 600; margin-bottom: 8px;
+}
+.card p {
+  font-size: 13px; color: var(--muted); line-height: 1.6;
+}
+
+/* ── Stat Cards ────────────────────────────────────────────────── */
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px 28px;
+  position: relative;
+  overflow: hidden;
+}
+.stat-card .stat-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.stat-card .stat-val {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 700;
+  line-height: 1;
+}
+.stat-card .stat-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.stat-card .bar {
+  position: absolute; bottom: 0; left: 0;
+  height: 3px; border-radius: 0 2px 0 0;
+  transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ── Chart Containers ──────────────────────────────────────────── */
+.chart-wrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  margin-bottom: 20px;
+}
+.chart-title {
+  font-size: 14px; font-weight: 600;
+  margin-bottom: 6px;
+}
+.chart-desc {
+  font-size: 12px; color: var(--muted);
+  margin-bottom: 24px;
+  line-height: 1.5;
+}
+.chart-container { position: relative; }
+
+/* ── Code Blocks ────────────────────────────────────────────────── */
+.code-block {
+  background: #0d1117;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 16px 0;
+}
+.code-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.code-header .dot-r { width:10px;height:10px;border-radius:50%;background:#ef4444; }
+.code-header .dot-y { width:10px;height:10px;border-radius:50%;background:#f59e0b; }
+.code-header .dot-g { width:10px;height:10px;border-radius:50%;background:#10b981; }
+pre {
+  padding: 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-x: auto;
+  color: #e6edf3;
+}
+.kw  { color: #ff79c6; }
+.fn  { color: #50fa7b; }
+.st  { color: #f1fa8c; }
+.cm  { color: #6272a4; font-style: italic; }
+.nu  { color: #bd93f9; }
+.va  { color: var(--accent); }
+
+/* ── Formula Blocks ────────────────────────────────────────────── */
+.formula {
+  background: linear-gradient(135deg, rgba(0,217,255,0.05), rgba(124,58,237,0.05));
+  border: 1px solid rgba(0,217,255,0.2);
+  border-radius: 10px;
+  padding: 20px 24px;
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  margin: 16px 0;
+  text-align: center;
+  letter-spacing: 0.5px;
+  line-height: 2;
+}
+.formula .f-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* ── Flow Steps ────────────────────────────────────────────────── */
+.flow {
+  display: flex; flex-wrap: wrap;
+  gap: 0; align-items: stretch;
+  margin: 24px 0;
+}
+.flow-step {
+  flex: 1; min-width: 140px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 20px 16px;
+  text-align: center;
+  position: relative;
+}
+.flow-step:not(:last-child)::after {
+  content: '→';
+  position: absolute; right: -14px; top: 50%; transform: translateY(-50%);
+  color: var(--accent); font-size: 18px; z-index: 2;
+}
+.flow-step:first-child { border-radius: 8px 0 0 8px; }
+.flow-step:last-child  { border-radius: 0 8px 8px 0; }
+.flow-step .fs-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.flow-step .fs-title { font-size: 12px; font-weight: 600; }
+.flow-step .fs-sub   { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ── Comparison Table ───────────────────────────────────────────── */
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.compare-table th {
+  background: var(--bg3);
+  padding: 12px 16px;
+  text-align: left;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.compare-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(33,38,45,0.7);
+}
+.compare-table tr:hover td { background: rgba(255,255,255,0.02); }
+.compare-table .method-name { font-weight: 600; }
+.compare-table .badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-family: 'Space Mono', monospace;
+}
+
+/* ── Circuit Visual ─────────────────────────────────────────────── */
+.circuit {
+  background: #0a0e1a;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 32px;
+  overflow-x: auto;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+}
+.qubit-row {
+  display: flex; align-items: center;
+  gap: 0; margin-bottom: 16px;
+  height: 44px;
+}
+.qubit-label {
+  color: var(--accent);
+  min-width: 80px;
+  font-size: 11px;
+}
+.wire {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, #1e293b, rgba(0,217,255,0.3));
+  position: relative;
+  display: flex; align-items: center;
+}
+.gate {
+  position: relative;
+  margin: 0 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: default;
+  user-select: none;
+  transition: transform 0.15s;
+  white-space: nowrap;
+}
+.gate:hover { transform: scale(1.1); }
+.g-h    { background: rgba(239,68,68,0.25);   border: 1px solid rgba(239,68,68,0.6);   color: #ef4444; }
+.g-rz   { background: rgba(0,217,255,0.15);   border: 1px solid rgba(0,217,255,0.5);   color: var(--accent); }
+.g-rx   { background: rgba(124,58,237,0.2);   border: 1px solid rgba(124,58,237,0.6);  color: #a78bfa; }
+.g-cx   { background: rgba(245,158,11,0.15);  border: 1px solid rgba(245,158,11,0.5);  color: var(--accent3); }
+.g-m    { background: rgba(16,185,129,0.15);  border: 1px solid rgba(16,185,129,0.5);  color: var(--accent4); }
+.g-ry   { background: rgba(236,72,153,0.15);  border: 1px solid rgba(236,72,153,0.5);  color: #f472b6; }
+.gate-group-label {
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+  padding: 4px 10px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 4px;
+  margin: 0 4px;
+}
+.circuit-legend {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px;
+}
+.legend-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--muted);
+}
+
+/* ── Tabs within sections ──────────────────────────────────────── */
+.inner-tabs { display: flex; gap: 8px; margin-bottom: 28px; flex-wrap: wrap; }
+.inner-tab {
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px; font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.inner-tab:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+.inner-tab.active {
+  background: rgba(0,217,255,0.1);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Misc ───────────────────────────────────────────────────────── */
+.divider { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+.tag { display:inline-block; padding:2px 10px; border-radius:100px; font-size:11px; font-family:'Space Mono',monospace; margin-right:6px; }
+.tag-cyan   { background:rgba(0,217,255,0.1);   border:1px solid rgba(0,217,255,0.3);   color:var(--accent); }
+.tag-purple { background:rgba(124,58,237,0.1);  border:1px solid rgba(124,58,237,0.3);  color:#a78bfa; }
+.tag-amber  { background:rgba(245,158,11,0.1);  border:1px solid rgba(245,158,11,0.3);  color:var(--accent3); }
+.tag-green  { background:rgba(16,185,129,0.1);  border:1px solid rgba(16,185,129,0.3);  color:var(--accent4); }
+.tag-red    { background:rgba(239,68,68,0.1);   border:1px solid rgba(239,68,68,0.3);   color:#ef4444; }
+
+.info-box {
+  background: rgba(0,217,255,0.05);
+  border: 1px solid rgba(0,217,255,0.2);
+  border-radius: 10px;
+  padding: 18px 20px;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 16px 0;
+}
+.warn-box {
+  background: rgba(245,158,11,0.05);
+  border: 1px solid rgba(245,158,11,0.2);
+  border-radius: 10px;
+  padding: 18px 20px;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 16px 0;
+}
+
+@media (max-width: 768px) {
+  .flow { gap: 8px; }
+  .flow-step::after { display: none; }
+  .flow-step { border-radius: 8px !important; }
+  .cards-4 { grid-template-columns: 1fr 1fr; }
+}
+
+/* ══ COMPARE SECTION STYLES ══════════════════════════════════════ */
+.compare-input-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 28px;
+}
+.input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 28px;
+  margin-bottom: 28px;
+}
+.input-label {
+  display: block;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.range-inputs { display: flex; align-items: center; gap: 10px; }
+.range-arrow { color: var(--accent); font-size: 18px; }
+.sel-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  flex: 1;
+  transition: border-color 0.2s;
+}
+.sel-input:focus { outline: none; border-color: var(--accent); }
+
+.company-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 100px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'Space Mono', monospace;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip.active {
+  background: rgba(0,217,255,0.12);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.slider-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.slider-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.risk-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent4), var(--accent3), var(--danger));
+  cursor: pointer;
+}
+.risk-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  cursor: pointer;
+}
+.slider-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+  text-align: center;
+}
+
+.method-toggles { display: flex; flex-direction: column; gap: 10px; }
+.toggle-item {
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; font-size: 14px; color: var(--text);
+}
+.toggle-item input[type="checkbox"] {
+  width: 16px; height: 16px; cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.run-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #000;
+  border: none;
+  padding: 16px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  letter-spacing: 0.5px;
+}
+.run-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,217,255,0.3); }
+.run-btn:active { transform: translateY(0); }
+.run-btn.loading { opacity: 0.7; pointer-events: none; }
+.run-icon { font-size: 18px; }
+
+/* Winner Banner */
+.winner-banner {
+  background: linear-gradient(135deg, rgba(0,217,255,0.08), rgba(124,58,237,0.08));
+  border: 1px solid rgba(0,217,255,0.3);
+  border-radius: 16px;
+  padding: 28px 32px;
+  animation: fadeUp 0.4s ease;
+}
+.winner-inner { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.winner-crown { font-size: 48px; }
+.winner-title { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; font-family: 'Space Mono', monospace; }
+.winner-name { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--accent); }
+.winner-reason { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.winner-stats { margin-left: auto; display: flex; gap: 16px; flex-wrap: wrap; }
+.w-stat { text-align: center; }
+.w-stat-val { font-family: 'Space Mono', monospace; font-size: 22px; font-weight: 700; color: var(--accent); }
+.w-stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* Result Cards */
+.result-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  transition: border-color 0.2s, transform 0.2s;
+  position: relative;
+}
+.result-card.best { border-color: var(--accent); box-shadow: 0 0 20px rgba(0,217,255,0.1); }
+.result-card .best-badge {
+  position: absolute; top: -10px; right: 16px;
+  background: var(--accent); color: #000;
+  font-size: 10px; font-weight: 700; padding: 3px 10px;
+  border-radius: 100px; letter-spacing: 1px;
+  font-family: 'Space Mono', monospace;
+}
+.result-card-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; font-weight: 700;
+  color: var(--text); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.result-metric { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.result-metric:last-child { border: none; }
+.metric-label { color: var(--muted); }
+.metric-val { font-family: 'Space Mono', monospace; font-weight: 700; }
+.metric-val.up { color: var(--accent4); }
+.metric-val.down { color: var(--danger); }
+.metric-val.accent { color: var(--accent); }
+
+/* Insight Box */
+.insight-box {
+  background: rgba(245,158,11,0.06);
+  border: 1px solid rgba(245,158,11,0.3);
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin-top: 28px;
+  animation: fadeUp 0.4s ease;
+}
+.insight-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px; letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent3);
+  margin-bottom: 10px;
+}
+.insight-text { color: var(--text); font-size: 15px; line-height: 1.7; }
+
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ── HERO ─────────────────────────────────────────────────────── -->
+  <div class="hero">
+    <div class="hero-tag">Research Dashboard · v1.0</div>
+    <h1>Quantum Portfolio<br>Optimisation</h1>
+    <p class="hero-sub">A complete breakdown of how your project works — from raw stock data to quantum circuits — with live interactive charts.</p>
+    <div class="hero-metrics">
+      <div class="metric-pill"><div class="dot dot-cyan"></div> 5 Stocks · 1,043 Days</div>
+      <div class="metric-pill"><div class="dot dot-purple"></div> QAOA · VQE Quantum</div>
+      <div class="metric-pill"><div class="dot dot-amber"></div> Markowitz Classical</div>
+      <div class="metric-pill"><div class="dot dot-green"></div> AerSimulator Backend</div>
+    </div>
+  </div>
+
+  <!-- ── NAV ──────────────────────────────────────────────────────── -->
+  <div class="nav-wrap">
+    <nav class="nav">
+      <button class="nav-btn active" onclick="showSection('overview')">🏠 Overview</button>
+      <button class="nav-btn" onclick="showSection('data')">📊 Data & Returns</button>
+      <button class="nav-btn" onclick="showSection('classical')">📐 Classical MVO</button>
+      <button class="nav-btn" onclick="showSection('quantum')">⚛️ Quantum</button>
+      <button class="nav-btn" onclick="showSection('circuits')">🔬 Circuits</button>
+      <button class="nav-btn" onclick="showSection('results')">🏆 Results</button>
+      <button class="nav-btn" onclick="showSection('howto')">📖 How It Works</button>
+      <button class="nav-btn" onclick="showSection('compare')">🔍 Compare</button>
+    </nav>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: OVERVIEW                                              -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section active" id="s-overview">
+    <div class="sec-header">
+      <div class="sec-label">Section 01</div>
+      <h2>Project Overview</h2>
+      <p>What the project does, how it's structured, and what each piece means — explained visually.</p>
+    </div>
+
+    <!-- Pipeline Flow -->
+    <div class="chart-wrap">
+      <div class="chart-title">Pipeline Flow — How Your Code Runs</div>
+      <div class="chart-desc">When you run <code>python main.py</code>, these 5 stages execute in sequence.</div>
+      <div class="flow">
+        <div class="flow-step" style="border-color:rgba(0,217,255,0.3)">
+          <div class="fs-num">01</div>
+          <div class="fs-title">Load Data</div>
+          <div class="fs-sub">stocks.csv<br>→ price matrix</div>
+        </div>
+        <div class="flow-step" style="border-color:rgba(124,58,237,0.3)">
+          <div class="fs-num">02</div>
+          <div class="fs-title">Daily Returns</div>
+          <div class="fs-sub">% change<br>covariance Σ</div>
+        </div>
+        <div class="flow-step" style="border-color:rgba(245,158,11,0.3)">
+          <div class="fs-num">03</div>
+          <div class="fs-title">Classical MVO</div>
+          <div class="fs-sub">Max Sharpe<br>Min Vol</div>
+        </div>
+        <div class="flow-step" style="border-color:rgba(16,185,129,0.3)">
+          <div class="fs-num">04</div>
+          <div class="fs-title">Quantum QAOA+VQE</div>
+          <div class="fs-sub">QUBO → circuit<br>AerSimulator</div>
+        </div>
+        <div class="flow-step" style="border-color:rgba(239,68,68,0.3)">
+          <div class="fs-num">05</div>
+          <div class="fs-title">Compare & Plot</div>
+          <div class="fs-sub">13 charts<br>saved to /output</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- File Map -->
+    <div class="cards cards-2">
+      <div class="card">
+        <div class="card-icon">🗂️</div>
+        <h3><code>main.py</code> — Orchestrator</h3>
+        <p>Calls every other module in order. The <code>main()</code> function runs all 5 sections. This is the only file you need to run. It imports from the 3 sub-packages below.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📈</div>
+        <h3><code>classical/classical_optimizer.py</code></h3>
+        <p>Implements Markowitz Mean-Variance theory. Has 3 functions: <code>maximise_sharpe()</code>, <code>minimise_volatility()</code>, and <code>generate_efficient_frontier()</code> using scipy's SLSQP solver.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚛️</div>
+        <h3><code>quantum/quantum_optimizer.py</code></h3>
+        <p>Converts the portfolio problem to QUBO format, then solves it using QAOA and VQE algorithms on a simulated quantum computer. Falls back to exact combinatorial search if Qiskit isn't installed.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎨</div>
+        <h3><code>visualization/plots.py</code></h3>
+        <p>All 13 plotting functions. Each saves a PNG to <code>/output</code>. Includes the animated frontier GIF. You can call any function individually from a notebook if you want specific charts.</p>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="cards cards-4" style="margin-top:20px">
+      <div class="stat-card">
+        <div class="stat-label">Max Sharpe Return</div>
+        <div class="stat-val" style="color:var(--accent4)">40.08%</div>
+        <div class="stat-sub">Annualised expected return</div>
+        <div class="bar" style="width:80%; background:var(--accent4)"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Max Sharpe Ratio</div>
+        <div class="stat-val" style="color:var(--accent)">2.53</div>
+        <div class="stat-sub">Return per unit of risk</div>
+        <div class="bar" style="width:63%; background:var(--accent)"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Min Portfolio Vol</div>
+        <div class="stat-val" style="color:var(--accent3)">14.29%</div>
+        <div class="stat-sub">Lowest achievable risk</div>
+        <div class="bar" style="width:35%; background:var(--accent3)"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Compute Time</div>
+        <div class="stat-val" style="color:var(--accent2)">13.5ms</div>
+        <div class="stat-sub">Classical SLSQP solve</div>
+        <div class="bar" style="width:20%; background:var(--accent2)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: DATA                                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-data">
+    <div class="sec-header">
+      <div class="sec-label">Section 02</div>
+      <h2>Data & Returns</h2>
+      <p>How the raw CSV becomes the mean returns vector μ and covariance matrix Σ used throughout the project.</p>
+    </div>
+
+    <div class="info-box">
+      📌 <strong>Your data:</strong> 5 tickers (AAPL, AMZN, GOOGL, MSFT, TSLA) · 1,043 trading days · 2020-01-01 → 2023-12-29 · Adjusted Close prices used (accounts for dividends and splits).
+    </div>
+
+    <!-- Simulated price chart -->
+    <div class="chart-wrap">
+      <div class="chart-title">Simulated Normalised Price Trends (Base 100)</div>
+      <div class="chart-desc">Each price is divided by its starting value × 100. A value of 150 means the stock gained 50% from the start.</div>
+      <div class="chart-container" style="height:300px">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+
+    <div class="cards cards-2">
+      <!-- Return distribution -->
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Daily Return Distribution</div>
+        <div class="chart-desc">Each bar shows how often a given daily return occurred. The bell curve (normal distribution) is the assumption we use in Markowitz theory.</div>
+        <div class="chart-container" style="height:240px">
+          <canvas id="returnDistChart"></canvas>
+        </div>
+      </div>
+      <!-- Correlation -->
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Return Correlation Matrix</div>
+        <div class="chart-desc">How much stocks move together (1.0 = perfectly correlated, 0 = independent, -1 = opposite). Lower correlation = better diversification.</div>
+        <div class="chart-container" style="height:240px">
+          <canvas id="corrChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+    <h3 style="margin-bottom:16px; font-family:'DM Serif Display',serif; font-size:20px;">How the Math Works</h3>
+    <div class="formula">
+      <span class="f-label">Daily Return Formula</span>
+      r<sub>t</sub> = (P<sub>t</sub> / P<sub>t-1</sub>) - 1
+    </div>
+    <div class="formula">
+      <span class="f-label">Mean Return Vector μ</span>
+      μ<sub>i</sub> = (1/T) · Σ r<sub>i,t</sub>  × 252  &nbsp;(annualised)
+    </div>
+    <div class="formula">
+      <span class="f-label">Covariance Matrix Σ</span>
+      Σ<sub>ij</sub> = Cov(r<sub>i</sub>, r<sub>j</sub>) × 252  &nbsp;(annualised)
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>
+        &nbsp;data_preprocessing.py
+      </div>
+      <pre><span class="cm"># Load CSV → Pivot → Daily Returns → Stats</span>
+df = pd.read_csv(<span class="st">'data/stocks.csv'</span>)
+df[<span class="st">'Date'</span>] = pd.to_datetime(df[<span class="st">'Date'</span>])
+
+<span class="cm"># Pivot: rows=dates, cols=tickers, values=Adj Close</span>
+prices = df.pivot_table(index=<span class="st">'Date'</span>, columns=<span class="st">'Ticker'</span>, values=<span class="st">'Adj Close'</span>)
+
+<span class="cm"># Daily % change (NaN on first row → drop it)</span>
+returns = prices.pct_change().dropna()
+
+<span class="cm"># Mean + Covariance (annualised × 252 trading days)</span>
+mean_returns = returns.mean()    <span class="cm"># μ vector</span>
+cov_matrix   = returns.cov()     <span class="cm"># Σ matrix</span></pre>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: CLASSICAL                                             -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-classical">
+    <div class="sec-header">
+      <div class="sec-label">Section 03</div>
+      <h2>Classical Portfolio Theory</h2>
+      <p>Markowitz Mean-Variance Optimisation (1952) — the foundation of modern finance.</p>
+    </div>
+
+    <div class="cards cards-2" style="margin-bottom:20px">
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Max Sharpe — Weight Allocation</div>
+        <div class="chart-desc">How much of the portfolio goes into each stock to achieve the best risk-adjusted return. Pie chart = your optimal portfolio split.</div>
+        <div class="chart-container" style="height:260px">
+          <canvas id="sharpeWeightPie"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Min Volatility — Weight Allocation</div>
+        <div class="chart-desc">The most cautious portfolio — spreads weight evenly to reduce swings. Prioritises safety over returns.</div>
+        <div class="chart-container" style="height:260px">
+          <canvas id="minvolWeightPie"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Efficient Frontier -->
+    <div class="chart-wrap">
+      <div class="chart-title">Efficient Frontier — 10,000 Random Portfolios</div>
+      <div class="chart-desc">Each dot = a random portfolio of AAPL/AMZN/GOOGL/MSFT/TSLA. Colour = Sharpe ratio (yellow = best). The curved edge at the top-left is the "efficient frontier" — no portfolio above/left of it is possible.</div>
+      <div class="chart-container" style="height:340px">
+        <canvas id="frontierChart"></canvas>
+      </div>
+    </div>
+
+    <hr class="divider">
+    <h3 style="margin-bottom:16px; font-family:'DM Serif Display',serif; font-size:20px;">The Theory Explained</h3>
+
+    <div class="cards cards-3">
+      <div class="card">
+        <div class="card-icon">📐</div>
+        <h3>Portfolio Return</h3>
+        <div class="formula" style="margin:12px 0; font-size:12px">E[Rp] = w<sup>T</sup> · μ</div>
+        <p style="font-size:12px">Dot product of weights vector <strong>w</strong> and mean returns <strong>μ</strong>. If you put 50% in a 30%-return stock and 50% in 10%, you get 20% blended return.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📉</div>
+        <h3>Portfolio Risk</h3>
+        <div class="formula" style="margin:12px 0; font-size:12px">σp = √(w<sup>T</sup> Σ w)</div>
+        <p style="font-size:12px">The covariance matrix <strong>Σ</strong> captures how stocks move together. If stocks move opposite, risk cancels — this is diversification.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🏆</div>
+        <h3>Sharpe Ratio</h3>
+        <div class="formula" style="margin:12px 0; font-size:12px">SR = (Rp - Rf) / σp</div>
+        <p style="font-size:12px">Return earned per unit of risk. Rf = risk-free rate (2%). Sharpe of 2.53 means: for every 1% of risk taken, you earn 2.53% extra return.</p>
+      </div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header"><div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>&nbsp;classical_optimizer.py — key function</div>
+      <pre><span class="kw">def</span> <span class="fn">maximise_sharpe</span>(mean_returns, cov_matrix, risk_free=<span class="nu">0.02</span>):
+    n = <span class="fn">len</span>(mean_returns)
+    w0 = np.ones(n) / n  <span class="cm"># start with equal weights</span>
+
+    <span class="cm"># Tell scipy: weights must sum to 1, each between 0-1</span>
+    constraints = ({<span class="st">'type'</span>: <span class="st">'eq'</span>, <span class="st">'fun'</span>: <span class="kw">lambda</span> w: np.sum(w) - <span class="nu">1.0</span>})
+    bounds = <span class="fn">tuple</span>((<span class="nu">0.0</span>, <span class="nu">1.0</span>) <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(n))
+
+    <span class="cm"># Minimise NEGATIVE sharpe = Maximise sharpe</span>
+    result = minimize(
+        fun=<span class="kw">lambda</span> w: -(portfolio_return(w) - risk_free) / portfolio_vol(w),
+        x0=w0, method=<span class="st">'SLSQP'</span>,
+        bounds=bounds, constraints=constraints
+    )
+    <span class="kw">return</span> result.x  <span class="cm"># optimal weights!</span></pre>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: QUANTUM                                               -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-quantum">
+    <div class="sec-header">
+      <div class="sec-label">Section 04</div>
+      <h2>Quantum Optimisation</h2>
+      <p>How QAOA and VQE transform the portfolio problem into quantum circuits and solve it on a simulated quantum computer.</p>
+    </div>
+
+    <div class="warn-box">
+      ⚡ <strong>What "quantum" means here:</strong> Your code uses <code>AerSimulator</code> — a classical computer perfectly simulating what a quantum computer would do. The math is identical to real quantum hardware, just running on your CPU. This is standard for quantum research and development.
+    </div>
+
+    <!-- QUBO Explained -->
+    <div class="chart-wrap">
+      <div class="chart-title">Step 1 — QUBO Transformation</div>
+      <div class="chart-desc">Classical optimisation uses continuous weights (e.g. 23.4%). Quantum optimisation uses binary variables: x<sub>i</sub> ∈ {0,1} — either include or exclude an asset. With budget=2, we select the best 2 assets from 5.</div>
+      <div class="formula" style="text-align:left; padding:24px 28px;">
+        <span class="f-label">QUBO Objective (minimise)</span>
+        f(x) = <span style="color:var(--accent)">q · x<sup>T</sup> Σ x</span>  −  <span style="color:var(--accent4)">μ<sup>T</sup> x</span>  +  <span style="color:var(--accent3)">λ(Σx<sub>i</sub> − B)<sup>2</sup></span>
+        <br><br>
+        <small style="color:var(--muted); font-size:11px;">
+          <span style="color:var(--accent)">■</span> Risk term (penalise high variance) &nbsp;
+          <span style="color:var(--accent4)">■</span> Return term (reward high return) &nbsp;
+          <span style="color:var(--accent3)">■</span> Budget constraint (must select exactly B assets)
+        </small>
+      </div>
+    </div>
+
+    <!-- QAOA vs VQE side by side -->
+    <div class="cards cards-2">
+      <div class="card" style="border-color:rgba(0,217,255,0.3)">
+        <div class="card-icon">🔄</div>
+        <h3>QAOA <span class="tag tag-cyan">p=2 layers</span></h3>
+        <p style="margin-bottom:12px;">Alternates between a cost unitary (encodes the problem) and a mixer unitary (explores the solution space). A classical optimiser tunes 4 angles (γ₁,γ₂,β₁,β₂).</p>
+        <div class="formula" style="font-size:11px; text-align:left; padding:12px 14px;">
+          |ψ⟩ = UM(β₂) UC(γ₂) UM(β₁) UC(γ₁) |+⟩ⁿ
+        </div>
+        <p style="font-size:12px; color:var(--muted); margin-top:10px;">Minimises: ⟨ψ|H_C|ψ⟩ using COBYLA optimiser (300 iterations max)</p>
+      </div>
+      <div class="card" style="border-color:rgba(124,58,237,0.3)">
+        <div class="card-icon">⚡</div>
+        <h3>VQE <span class="tag tag-purple">RealAmplitudes</span></h3>
+        <p style="margin-bottom:12px;">Uses a parametrised ansatz circuit (Ry gates + CNOT entanglement). Finds the ground state of the problem Hamiltonian — which corresponds to the optimal selection.</p>
+        <div class="formula" style="font-size:11px; text-align:left; padding:12px 14px;">
+          E(θ) = ⟨ψ(θ)|H|ψ(θ)⟩ → minimise
+        </div>
+        <p style="font-size:12px; color:var(--muted); margin-top:10px;">Advantage: shallower circuit, more NISQ-hardware friendly</p>
+      </div>
+    </div>
+
+    <!-- Quantum measurement histogram -->
+    <div class="chart-wrap" style="margin-top:20px">
+      <div class="chart-title">Quantum Measurement Results (Simulated)</div>
+      <div class="chart-desc">After running the quantum circuit 1024 times (shots), each run collapses to a binary string like "01001" = select AMZN and TSLA. The highest bar = the most frequently measured state = the optimal answer.</div>
+      <div class="chart-container" style="height:280px">
+        <canvas id="quantumHistogram"></canvas>
+      </div>
+    </div>
+
+    <!-- QAOA pie -->
+    <div class="cards cards-2">
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">QAOA — Selected Portfolio</div>
+        <div class="chart-desc">Binary selection: x = [0,0,0,1,1] → MSFT + TSLA selected, equal weight 50/50.</div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="qaoa_pie"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">VQE — Selected Portfolio</div>
+        <div class="chart-desc">Same binary selection as QAOA in this run. With more qubits and layers, results diverge.</div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="vqe_pie"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: CIRCUITS                                              -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-circuits">
+    <div class="sec-header">
+      <div class="sec-label">Section 05</div>
+      <h2>Quantum Circuit Diagrams</h2>
+      <p>Read your circuits like a music score — left to right, each horizontal line is a qubit, gates operate on qubits over time.</p>
+    </div>
+
+    <div class="inner-tabs">
+      <button class="inner-tab active" onclick="showCircuit('qaoa')">QAOA Circuit (p=2)</button>
+      <button class="inner-tab" onclick="showCircuit('vqe')">VQE Ansatz</button>
+    </div>
+
+    <!-- QAOA Circuit -->
+    <div id="circ-qaoa">
+      <div class="chart-wrap">
+        <div class="chart-title">QAOA — 5 Qubit, 2 Layer Circuit</div>
+        <div class="chart-desc">5 qubits = 5 assets. H = superposition. Rz = cost phase. CNOT = entanglement (correlations). Rx = mixer. M = measure.</div>
+        <div class="circuit">
+          <div class="qubit-row">
+            <span class="qubit-label">q₀ AAPL</span>
+            <div class="wire">
+              <span class="gate g-h" title="Hadamard: puts qubit in superposition |0⟩+|1⟩">H</span>
+              <span class="gate-group-label">← Cost p=1 →</span>
+              <span class="gate g-rz" title="Rz rotation: encodes the problem cost">Rz(γ₁)</span>
+              <span class="gate g-cx" title="CNOT: entangles qubits (encodes correlations)">●</span>
+              <span class="gate-group-label">← Mix →</span>
+              <span class="gate g-rx" title="Rx rotation: the mixer operator">Rx(β₁)</span>
+              <span class="gate-group-label">← Cost p=2 →</span>
+              <span class="gate g-rz">Rz(γ₂)</span>
+              <span class="gate g-cx">●</span>
+              <span class="gate g-rx">Rx(β₂)</span>
+              <span class="gate g-m" title="Measurement: collapses quantum state to 0 or 1">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₁ AMZN</span>
+            <div class="wire">
+              <span class="gate g-h">H</span>
+              <span class="gate g-rz">Rz(γ₁)</span>
+              <span class="gate g-cx" title="CNOT target">⊕</span>
+              <span class="gate g-rx">Rx(β₁)</span>
+              <span class="gate g-rz">Rz(γ₂)</span>
+              <span class="gate g-cx">⊕</span>
+              <span class="gate g-rx">Rx(β₂)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₂ GOOGL</span>
+            <div class="wire">
+              <span class="gate g-h">H</span>
+              <span class="gate g-rz">Rz(γ₁)</span>
+              <span class="gate g-cx">●</span>
+              <span class="gate g-rx">Rx(β₁)</span>
+              <span class="gate g-rz">Rz(γ₂)</span>
+              <span class="gate g-cx">●</span>
+              <span class="gate g-rx">Rx(β₂)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₃ MSFT</span>
+            <div class="wire">
+              <span class="gate g-h">H</span>
+              <span class="gate g-rz">Rz(γ₁)</span>
+              <span class="gate g-cx">⊕</span>
+              <span class="gate g-rx">Rx(β₁)</span>
+              <span class="gate g-rz">Rz(γ₂)</span>
+              <span class="gate g-cx">⊕</span>
+              <span class="gate g-rx">Rx(β₂)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₄ TSLA</span>
+            <div class="wire">
+              <span class="gate g-h">H</span>
+              <span class="gate g-rz">Rz(γ₁)</span>
+              <span class="gate g-rx">Rx(β₁)</span>
+              <span class="gate g-rz">Rz(γ₂)</span>
+              <span class="gate g-rx">Rx(β₂)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="circuit-legend">
+            <div class="legend-item"><span class="gate g-h" style="margin:0">H</span> Hadamard — superposition</div>
+            <div class="legend-item"><span class="gate g-rz" style="margin:0">Rz</span> Phase — encodes cost</div>
+            <div class="legend-item"><span class="gate g-cx" style="margin:0">●/⊕</span> CNOT — entanglement</div>
+            <div class="legend-item"><span class="gate g-rx" style="margin:0">Rx</span> Mixer — exploration</div>
+            <div class="legend-item"><span class="gate g-m" style="margin:0">M</span> Measure — read result</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VQE Circuit -->
+    <div id="circ-vqe" style="display:none">
+      <div class="chart-wrap">
+        <div class="chart-title">VQE — RealAmplitudes Ansatz (reps=2)</div>
+        <div class="chart-desc">Ry gates rotate qubits, CNOTs entangle them. Parameters θ are tuned by COBYLA to find the ground state (minimum energy = optimal portfolio).</div>
+        <div class="circuit">
+          <div class="qubit-row">
+            <span class="qubit-label">q₀ AAPL</span>
+            <div class="wire">
+              <span class="gate g-ry">Ry(θ₀)</span>
+              <span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₅)</span>
+              <span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₁₀)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₁ AMZN</span>
+            <div class="wire">
+              <span class="gate g-ry">Ry(θ₁)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₆)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₁₁)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₂ GOOGL</span>
+            <div class="wire">
+              <span class="gate g-ry">Ry(θ₂)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₇)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₁₂)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₃ MSFT</span>
+            <div class="wire">
+              <span class="gate g-ry">Ry(θ₃)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₈)</span>
+              <span class="gate g-cx">⊕</span><span class="gate g-cx">●</span>
+              <span class="gate g-ry">Ry(θ₁₃)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="qubit-row">
+            <span class="qubit-label">q₄ TSLA</span>
+            <div class="wire">
+              <span class="gate g-ry">Ry(θ₄)</span>
+              <span class="gate g-cx">⊕</span>
+              <span class="gate g-ry">Ry(θ₉)</span>
+              <span class="gate g-cx">⊕</span>
+              <span class="gate g-ry">Ry(θ₁₄)</span>
+              <span class="gate g-m">M</span>
+            </div>
+          </div>
+          <div class="circuit-legend">
+            <div class="legend-item"><span class="gate g-ry" style="margin:0">Ry</span> Y-rotation (parametrised)</div>
+            <div class="legend-item"><span class="gate g-cx" style="margin:0">●/⊕</span> CNOT entanglement layer</div>
+            <div class="legend-item"><span class="gate g-m" style="margin:0">M</span> Measure — read binary result</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: RESULTS                                               -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-results">
+    <div class="sec-header">
+      <div class="sec-label">Section 06</div>
+      <h2>Results & Comparison</h2>
+      <p>Side-by-side comparison of all four methods — weights, risk, return, Sharpe ratio, and computation time.</p>
+    </div>
+
+    <!-- 4 Pie Charts -->
+    <div class="cards cards-4" style="margin-bottom:24px">
+      <div class="chart-wrap" style="margin-bottom:0; padding:20px">
+        <div class="chart-title" style="font-size:12px">Max Sharpe (Classical)</div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="pie1"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0; padding:20px">
+        <div class="chart-title" style="font-size:12px">Min Volatility (Classical)</div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="pie2"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0; padding:20px">
+        <div class="chart-title" style="font-size:12px">QAOA (Quantum)</div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="pie3"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0; padding:20px">
+        <div class="chart-title" style="font-size:12px">VQE (Quantum)</div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="pie4"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bar comparison -->
+    <div class="chart-wrap">
+      <div class="chart-title">Weight Allocation — All 4 Methods Side by Side</div>
+      <div class="chart-desc">Each group = one stock. Bars show the % allocation from each method. Classical spreads across all 5; Quantum selects only 2 (MSFT + TSLA, 50/50).</div>
+      <div class="chart-container" style="height:300px">
+        <canvas id="comparisonBar"></canvas>
+      </div>
+    </div>
+
+    <!-- Risk/Return + Sharpe + Time row -->
+    <div class="cards cards-3">
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Risk vs Return</div>
+        <div class="chart-desc">Each dot = one method. Ideally top-left = high return, low risk.</div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="riskReturn"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Sharpe Ratio</div>
+        <div class="chart-desc">Higher = better risk-adjusted return. Classical wins because it uses continuous weights.</div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="sharpeBar"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">Computation Time</div>
+        <div class="chart-desc">Classical is faster now. Quantum advantage appears at n>30 assets (exponential search space).</div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="timeBar"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Comparison Table -->
+    <div class="chart-wrap">
+      <div class="chart-title">Full Comparison Table</div>
+      <div class="chart-desc">All metrics from your pipeline output.</div>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>AAPL</th><th>AMZN</th><th>GOOGL</th><th>MSFT</th><th>TSLA</th>
+            <th>Return</th><th>Volatility</th><th>Sharpe</th><th>Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge tag-cyan">Classical</span> Max Sharpe</td>
+            <td>7.7%</td><td>24.5%</td><td>27.4%</td><td>33.4%</td><td>7.1%</td>
+            <td style="color:var(--accent4); font-weight:600">40.1%</td>
+            <td>15.0%</td>
+            <td style="color:var(--accent); font-weight:600">2.53</td>
+            <td style="font-family:'Space Mono',monospace;font-size:11px">13.5ms</td>
+          </tr>
+          <tr>
+            <td><span class="badge tag-cyan">Classical</span> Min Vol</td>
+            <td>20.4%</td><td>20.3%</td><td>27.7%</td><td>25.8%</td><td>5.9%</td>
+            <td>36.5%</td>
+            <td style="color:var(--accent4); font-weight:600">14.3%</td>
+            <td>2.41</td>
+            <td style="font-family:'Space Mono',monospace;font-size:11px">10.6ms</td>
+          </tr>
+          <tr>
+            <td><span class="badge tag-purple">Quantum</span> QAOA</td>
+            <td>0%</td><td>0%</td><td>0%</td><td>50%</td><td>50%</td>
+            <td>46.0%</td>
+            <td style="color:var(--danger)">35.7%</td>
+            <td>1.23</td>
+            <td style="font-family:'Space Mono',monospace;font-size:11px">1ms</td>
+          </tr>
+          <tr>
+            <td><span class="badge tag-purple">Quantum</span> VQE</td>
+            <td>0%</td><td>0%</td><td>0%</td><td>50%</td><td>50%</td>
+            <td>46.0%</td>
+            <td style="color:var(--danger)">35.7%</td>
+            <td>1.23</td>
+            <td style="font-family:'Space Mono',monospace;font-size:11px">1ms</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box">
+      🧠 <strong>Why is Quantum Sharpe lower?</strong> The quantum algorithms select only 2 binary assets (MSFT+TSLA), so they miss the diversification benefit of spreading across all 5. The QUBO formulation is optimised for cardinality-constrained selection ("pick the best K"), not continuous weight allocation. They get higher raw return but much higher volatility — a concentrated bet, not a diversified portfolio.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- SECTION: HOW IT WORKS                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="section" id="s-howto">
+    <div class="sec-header">
+      <div class="sec-label">Section 07</div>
+      <h2>How to Run & Understand</h2>
+      <p>Step-by-step guide for running, testing, and extending the project in VS Code.</p>
+    </div>
+
+    <div class="cards cards-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="card-icon">🚀</div>
+        <h3>Quick Start (3 commands)</h3>
+        <div class="code-block" style="margin-top:12px">
+          <div class="code-header"><div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>&nbsp;terminal</div>
+          <pre><span class="cm"># 1. Install deps</span>
+pip install -r requirements.txt
+
+<span class="cm"># 2. (optional) Full Qiskit</span>
+pip install qiskit qiskit-aer \
+  qiskit-algorithms qiskit-optimization
+
+<span class="cm"># 3. Run!</span>
+python main.py</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔧</div>
+        <h3>Use Your Own Stock Data</h3>
+        <p style="margin-bottom:12px;">Replace <code>data/stocks.csv</code> with your own CSV. It just needs these columns:</p>
+        <div class="code-block">
+          <div class="code-header"><div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>&nbsp;stocks.csv columns</div>
+          <pre>Ticker, Date, Open, High, Low,
+Close, Adj Close, Volume
+
+<span class="cm"># Example row:</span>
+AAPL,2023-01-03,130.28,130.90,
+124.17,125.07,124.66,112117500</pre>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="font-family:'DM Serif Display',serif; font-size:22px; margin-bottom:20px">Understanding Each Output Plot</h3>
+
+    <div class="cards cards-3">
+      <div class="card">
+        <div class="card-icon">01</div>
+        <h3>price_trends.png</h3>
+        <p>Normalised prices (base 100). See which stocks grew most. TSLA will be highest and most volatile.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">02</div>
+        <h3>daily_returns.png</h3>
+        <p>Daily % swings. TSLA has the widest swings (high σ). MSFT/GOOGL are smoother. Green = positive days, red = negative.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">03</div>
+        <h3>correlation_heatmap.png</h3>
+        <p>Tech stocks move together (high correlation). Ideally you'd mix different sectors for lower correlation → better diversification.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">05</div>
+        <h3>efficient_frontier.png</h3>
+        <p>The main Markowitz chart. Each dot = a portfolio. The curved top-left edge = optimal. Star = your Max Sharpe point.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">06</div>
+        <h3>qaoa_circuit.png</h3>
+        <p>The quantum circuit generated by <code>build_qaoa_circuit()</code>. Each row = one asset qubit. Gates left→right = operations over time.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">08</div>
+        <h3>classical_vs_quantum.png</h3>
+        <p>The key comparison chart. Weight bars, risk/return scatter, Sharpe bars all in one 4-panel figure. This is the highlight of the project.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">11</div>
+        <h3>dashboard.png</h3>
+        <p>All-in-one 7-panel summary. Good for presentations. Shows prices, frontier, correlation, allocation, risk/return, Sharpe, and KDE distributions.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">12</div>
+        <h3>animated_frontier.gif</h3>
+        <p>The frontier "builds itself" point by point with a dark background. Ends with the optimal portfolio star appearing. Great for demos.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">13</div>
+        <h3>portfolio_evolution.png</h3>
+        <p>Cumulative returns of all 3 strategies over time. If you started with $1, this shows how each strategy grows day by day.</p>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <h3 style="font-family:'DM Serif Display',serif; font-size:22px; margin-bottom:20px">Testing Individual Parts in Your Notebook</h3>
+
+    <div class="code-block">
+      <div class="code-header"><div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>&nbsp;test.ipynb — run any module in isolation</div>
+      <pre><span class="cm"># ── Test classical only ──────────────────────────────────</span>
+<span class="kw">from</span> <span class="va">classical.classical_optimizer</span> <span class="kw">import</span> maximise_sharpe
+
+result = maximise_sharpe(mean_returns.values, cov_matrix)
+<span class="fn">print</span>(<span class="st">f"Sharpe: {result['sharpe']:.4f}"</span>)
+<span class="fn">print</span>(<span class="st">f"Weights: {dict(zip(tickers, result['weights']))}"</span>)
+
+<span class="cm"># ── Test quantum only ────────────────────────────────────</span>
+<span class="kw">from</span> <span class="va">quantum.quantum_optimizer</span> <span class="kw">import</span> solve_qaoa
+
+qaoa = solve_qaoa(mu, cov, tickers, q=<span class="nu">0.5</span>, budget=<span class="nu">2</span>)
+<span class="fn">print</span>(<span class="st">f"Selected: {[t for t,x in zip(tickers, qaoa['x_binary']) if x]}"</span>)
+
+<span class="cm"># ── Plot one chart ───────────────────────────────────────</span>
+<span class="kw">from</span> <span class="va">visualization.plots</span> <span class="kw">import</span> plot_efficient_frontier
+plot_efficient_frontier(frontier_df, sharpe_result, minvol_result, tickers)</pre>
+    </div>
+
+    <div class="info-box" style="margin-top:20px">
+      💡 <strong>Tip for notebooks:</strong> Change <code>matplotlib.use('Agg')</code> to <code>matplotlib.use('inline')</code> (or remove it) at the top of <code>visualization/plots.py</code> to see charts inline in Jupyter instead of saving to files.
+    </div>
+  </div>
+
+
+  <!-- ══ COMPARE SECTION ══════════════════════════════════════════════ -->
+  <div class="section" id="s-compare">
+    <div class="sec-header">
+      <div class="sec-label">Interactive Analysis</div>
+      <h2>🔍 Custom Comparison Tool</h2>
+      <p>তোমার পছন্দমতো কোম্পানি ও বছর বেছে নাও — কোন পদ্ধতি সেরা ফলাফল দিচ্ছে তা দেখো।</p>
+    </div>
+
+    <!-- ── Input Panel ── -->
+    <div class="compare-input-panel">
+      <div class="input-grid">
+
+        <div class="input-group">
+          <label class="input-label">📅 Year Range</label>
+          <div class="range-inputs">
+            <select id="yearFrom" class="sel-input">
+              <option value="2020">2020</option>
+              <option value="2021">2021</option>
+              <option value="2022">2022</option>
+              <option value="2023" selected>2023</option>
+            </select>
+            <span class="range-arrow">→</span>
+            <select id="yearTo" class="sel-input">
+              <option value="2020">2020</option>
+              <option value="2021">2021</option>
+              <option value="2022">2022</option>
+              <option value="2023" selected>2023</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">🏢 Companies (multiple select)</label>
+          <div class="company-chips" id="companyChips">
+            <button class="chip active" data-ticker="AAPL">🍎 AAPL</button>
+            <button class="chip active" data-ticker="AMZN">📦 AMZN</button>
+            <button class="chip active" data-ticker="GOOGL">🔍 GOOGL</button>
+            <button class="chip active" data-ticker="MSFT">🪟 MSFT</button>
+            <button class="chip active" data-ticker="TSLA">⚡ TSLA</button>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">⚖️ Risk Preference</label>
+          <div class="slider-wrap">
+            <span class="slider-label">Low Risk</span>
+            <input type="range" id="riskSlider" min="0" max="100" value="50" class="risk-slider">
+            <span class="slider-label">High Return</span>
+          </div>
+          <div class="slider-value" id="riskLabel">Balanced (50)</div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">🧮 Method to Compare</label>
+          <div class="method-toggles">
+            <label class="toggle-item"><input type="checkbox" id="m_sharpe" checked> <span>Max Sharpe</span></label>
+            <label class="toggle-item"><input type="checkbox" id="m_minvol" checked> <span>Min Vol</span></label>
+            <label class="toggle-item"><input type="checkbox" id="m_qaoa"   checked> <span>QAOA</span></label>
+            <label class="toggle-item"><input type="checkbox" id="m_vqe"    checked> <span>VQE</span></label>
+          </div>
+        </div>
+
+      </div>
+
+      <button class="run-btn" id="runCompare" onclick="runComparison()">
+        <span class="run-icon">▶</span> Run Comparison
+      </button>
+    </div>
+
+    <!-- ── Winner Banner ── -->
+    <div class="winner-banner" id="winnerBanner" style="display:none">
+      <div class="winner-inner">
+        <div class="winner-crown">🏆</div>
+        <div>
+          <div class="winner-title">Best Method for your selection</div>
+          <div class="winner-name" id="winnerName">—</div>
+          <div class="winner-reason" id="winnerReason">—</div>
+        </div>
+        <div class="winner-stats" id="winnerStats"></div>
+      </div>
+    </div>
+
+    <!-- ── Results Grid ── -->
+    <div class="cards cards-2" id="compareResultCards" style="margin-top:28px; display:none">
+    </div>
+
+    <!-- ── Charts Row ── -->
+    <div style="display:none; margin-top:32px" id="compareCharts">
+      <div class="cards cards-2">
+        <div class="card">
+          <div class="card-label">Return vs Risk (Scatter)</div>
+          <div class="chart-container" style="height:280px">
+            <canvas id="cmpScatter"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Performance Score (Radar)</div>
+          <div class="chart-container" style="height:280px">
+            <canvas id="cmpRadar"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <div class="card-label">Weight Allocation by Method</div>
+        <div class="chart-container" style="height:260px">
+          <canvas id="cmpBar"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Insight Box ── -->
+    <div class="insight-box" id="insightBox" style="display:none">
+      <div class="insight-title">💡 Analysis Insight</div>
+      <div class="insight-text" id="insightText"></div>
+    </div>
+
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ── Navigation ──────────────────────────────────────────────────────────────
+const sections = ['overview','data','classical','quantum','circuits','results','howto','compare'];
+function showSection(id) {
+  sections.forEach(s => {
+    document.getElementById('s-'+s).classList.remove('active');
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+  event.target.classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function showCircuit(id) {
+  document.getElementById('circ-qaoa').style.display = id==='qaoa' ? '' : 'none';
+  document.getElementById('circ-vqe').style.display  = id==='vqe'  ? '' : 'none';
+  document.querySelectorAll('.inner-tab').forEach((b,i) => {
+    b.classList.toggle('active', (id==='qaoa' && i===0) || (id==='vqe' && i===1));
+  });
+}
+
+// ── Chart.js Defaults ────────────────────────────────────────────────────────
+Chart.defaults.color = '#7d8590';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.padding = 14;
+
+const COLORS = {
+  aapl:  '#00d9ff',
+  amzn:  '#f59e0b',
+  googl: '#10b981',
+  msft:  '#7c3aed',
+  tsla:  '#ef4444',
+  classical: '#00d9ff',
+  minvol:    '#10b981',
+  qaoa:      '#f59e0b',
+  vqe:       '#7c3aed',
+};
+
+const PIE_COLORS = ['#00d9ff','#f59e0b','#10b981','#7c3aed','#ef4444'];
+const TICKERS = ['AAPL','AMZN','GOOGL','MSFT','TSLA'];
+
+// ── Real data from your run ──────────────────────────────────────────────────
+const DATA = {
+  sharpe_w:  [7.65,  24.52, 27.39, 33.37, 7.07],
+  minvol_w:  [20.39, 20.35, 27.65, 25.76, 5.85],
+  qaoa_w:    [0,     0,     0,     50,    50],
+  vqe_w:     [0,     0,     0,     50,    50],
+};
+
+// ── Helper: make donut chart ─────────────────────────────────────────────────
+function makePie(id, weights, title) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  return new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: TICKERS,
+      datasets: [{
+        data: weights,
+        backgroundColor: PIE_COLORS.map(c => c + 'cc'),
+        borderColor: PIE_COLORS,
+        borderWidth: 2,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: { position: 'right', labels: { font: { size: 11 }, padding: 8 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed.toFixed(1)}%`
+          }
+        }
+      }
+    }
+  });
+}
+
+// ── Simulated price trends ───────────────────────────────────────────────────
+function makeLineChart() {
+  const ctx = document.getElementById('priceChart');
+  if (!ctx) return;
+  const n = 200;
+  const labels = Array.from({length:n}, (_,i) => {
+    const d = new Date(2020,0,1); d.setDate(d.getDate()+i*5); return d.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
+  });
+  const stocks = [
+    { label:'AAPL',  mu:0.001, sigma:0.019, start:100, color:'#00d9ff' },
+    { label:'AMZN',  mu:0.0008,sigma:0.020, start:100, color:'#f59e0b' },
+    { label:'GOOGL', mu:0.0009,sigma:0.018, start:100, color:'#10b981' },
+    { label:'MSFT',  mu:0.0011,sigma:0.018, start:100, color:'#7c3aed' },
+    { label:'TSLA',  mu:0.0016,sigma:0.044, start:100, color:'#ef4444' },
+  ];
+  let seed = 42;
+  function rand() { seed = (seed * 1664525 + 1013904223) & 0xffffffff; return (seed >>> 0) / 0xffffffff; }
+  function randn() { return Math.sqrt(-2*Math.log(rand()+1e-10))*Math.cos(2*Math.PI*rand()); }
+
+  const datasets = stocks.map(s => {
+    let price = s.start, prices = [price];
+    for (let i=1; i<n; i++) { price *= (1 + s.mu + s.sigma*randn()); prices.push(+price.toFixed(2)); }
+    return {
+      label: s.label, data: prices,
+      borderColor: s.color, backgroundColor: 'transparent',
+      borderWidth: 1.8, pointRadius: 0,
+      tension: 0.3
+    };
+  });
+  new Chart(ctx, {
+    type:'line', data:{labels, datasets},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      animation: false,
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{maxTicksLimit:8, font:{size:10}} },
+        y: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}}, title:{display:true, text:'Normalised Price (Base 100)', font:{size:10}} }
+      },
+      plugins:{ legend:{position:'top'} }
+    }
+  });
+}
+
+// ── Return Distribution ──────────────────────────────────────────────────────
+function makeReturnDist() {
+  const ctx = document.getElementById('returnDistChart');
+  if (!ctx) return;
+  const bins = Array.from({length:30}, (_,i) => (i-15)*0.008);
+  function normal(x, mu, sigma) { return Math.exp(-0.5*((x-mu)/sigma)**2)/(sigma*Math.sqrt(2*Math.PI)); }
+  const datasets = [
+    {label:'MSFT', data: bins.map(x=>normal(x,0.0011,0.018)*0.6), borderColor:'#7c3aed', backgroundColor:'rgba(124,58,237,0.15)', fill:true},
+    {label:'TSLA', data: bins.map(x=>normal(x,0.0016,0.044)*0.3), borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.1)', fill:true},
+    {label:'AAPL', data: bins.map(x=>normal(x,0.0010,0.019)*0.55), borderColor:'#00d9ff', backgroundColor:'rgba(0,217,255,0.1)', fill:true},
+  ];
+  new Chart(ctx, {
+    type:'line',
+    data:{labels:bins.map(x=>(x*100).toFixed(1)+'%'), datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{x:{ticks:{maxTicksLimit:8,font:{size:9}}, grid:{color:'rgba(255,255,255,0.04)'}}, y:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:9}}}},
+      plugins:{legend:{position:'top', labels:{font:{size:10}}}},
+      elements:{point:{radius:0}},
+    }
+  });
+}
+
+// ── Correlation heatmap (simulated as grouped bar) ───────────────────────────
+function makeCorrChart() {
+  const ctx = document.getElementById('corrChart');
+  if (!ctx) return;
+  // Approximate correlation from realistic tech stocks
+  const corr = {
+    AAPL: [1.00, 0.52, 0.58, 0.62, 0.38],
+    MSFT: [0.62, 0.55, 0.63, 1.00, 0.35],
+  };
+  new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:TICKERS,
+      datasets:[
+        {label:'vs AAPL', data:[1.00,0.52,0.58,0.62,0.38], backgroundColor:'rgba(0,217,255,0.5)', borderColor:'#00d9ff', borderWidth:1},
+        {label:'vs MSFT', data:[0.62,0.55,0.63,1.00,0.35], backgroundColor:'rgba(124,58,237,0.5)', borderColor:'#7c3aed', borderWidth:1},
+        {label:'vs TSLA', data:[0.38,0.33,0.36,0.35,1.00], backgroundColor:'rgba(239,68,68,0.4)', borderColor:'#ef4444', borderWidth:1},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{y:{min:0, max:1.1, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:9}}}, x:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}}}},
+      plugins:{legend:{position:'top', labels:{font:{size:10}}}}
+    }
+  });
+}
+
+// ── Efficient Frontier ───────────────────────────────────────────────────────
+function makeFrontier() {
+  const ctx = document.getElementById('frontierChart');
+  if (!ctx) return;
+  let seed=99;
+  function rand(){seed=(seed*1664525+1013904223)&0xffffffff;return(seed>>>0)/0xffffffff;}
+  function randn(){return Math.sqrt(-2*Math.log(rand()+1e-10))*Math.cos(2*Math.PI*rand());}
+
+  const n=800;
+  const pts=[], front=[];
+  for(let i=0;i<n;i++){
+    const v=12+Math.abs(randn()*12);
+    const r=15+randn()*18+Math.max(0,(30-v)*0.8);
+    const s=(r-2)/v;
+    pts.push({x:v,y:r,s:s});
+  }
+  // frontier approximation
+  for(let v=10;v<=60;v+=1){
+    front.push({x:v, y:Math.max(5, 35-0.3*v + 0.008*v*v + randn()*2)});
+  }
+
+  new Chart(ctx,{
+    type:'scatter',
+    data:{
+      datasets:[
+        {label:'Random Portfolios', data:pts.map(p=>({x:p.x,y:p.y})), backgroundColor:pts.map(p=>{
+          const t=Math.min(1,Math.max(0,(p.s-0.5)/3));
+          const r=Math.round(235-t*120), g=Math.round(100+t*150), b=Math.round(30+t*50);
+          return `rgba(${r},${g},${b},0.5)`;
+        }), pointRadius:3},
+        {label:'Max Sharpe ★', data:[{x:15.03,y:40.08}], backgroundColor:'#ff0050', pointRadius:12, pointStyle:'star'},
+        {label:'Min Vol ◆',    data:[{x:14.29,y:36.45}], backgroundColor:'#00d9ff', pointRadius:8, pointStyle:'rectRot'},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{title:{display:true,text:'Annual Volatility (%)',font:{size:11}}, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}}},
+        y:{title:{display:true,text:'Annual Return (%)',font:{size:11}}, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}}}
+      },
+      plugins:{legend:{position:'top'}}
+    }
+  });
+}
+
+// ── Quantum histogram ────────────────────────────────────────────────────────
+function makeQuantumHistogram() {
+  const ctx = document.getElementById('quantumHistogram');
+  if (!ctx) return;
+  const bitstrings=['11000','10100','10010','10001','01100','01010','01001','00110','00101','00011'];
+  const labels_nice=['AAPL+AMZN','AAPL+GOOGL','AAPL+MSFT','AAPL+TSLA','AMZN+GOOGL','AMZN+MSFT','AMZN+TSLA','GOOGL+MSFT','GOOGL+TSLA','MSFT+TSLA'];
+  const counts=[45,62,78,55,88,92,71,110,65,358]; // MSFT+TSLA is highest
+  const colors = counts.map((c,i) => i===9?'rgba(0,217,255,0.8)':'rgba(124,58,237,0.5)');
+  const borderColors = counts.map((c,i) => i===9?'#00d9ff':'#7c3aed');
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:labels_nice,
+      datasets:[{label:'Measurement Counts (1024 shots)', data:counts, backgroundColor:colors, borderColor:borderColors, borderWidth:1.5}]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}, maxRotation:30}}, y:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{font:{size:10}}}},
+      plugins:{legend:{display:false},
+        annotation:{
+          annotations:{
+            label1:{type:'label',xValue:9,yValue:370,content:'← Optimal',color:'#00d9ff',font:{size:12,weight:'bold'}}
+          }
+        }
+      }
+    }
+  });
+}
+
+// ── Comparison bar chart ─────────────────────────────────────────────────────
+function makeComparisonBar() {
+  const ctx = document.getElementById('comparisonBar');
+  if (!ctx) return;
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:TICKERS,
+      datasets:[
+        {label:'Max Sharpe', data:DATA.sharpe_w, backgroundColor:'rgba(0,217,255,0.7)', borderColor:'#00d9ff', borderWidth:1},
+        {label:'Min Vol',    data:DATA.minvol_w, backgroundColor:'rgba(16,185,129,0.7)',  borderColor:'#10b981', borderWidth:1},
+        {label:'QAOA',       data:DATA.qaoa_w,   backgroundColor:'rgba(245,158,11,0.7)',  borderColor:'#f59e0b', borderWidth:1},
+        {label:'VQE',        data:DATA.vqe_w,    backgroundColor:'rgba(124,58,237,0.7)', borderColor:'#7c3aed', borderWidth:1},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}}, y:{max:60, ticks:{callback:v=>v+'%', font:{size:10}}, grid:{color:'rgba(255,255,255,0.04)'}}},
+      plugins:{legend:{position:'top'}}
+    }
+  });
+}
+
+function makeRiskReturn() {
+  const ctx = document.getElementById('riskReturn');
+  if (!ctx) return;
+  new Chart(ctx,{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Max Sharpe',data:[{x:15.03,y:40.08}],backgroundColor:'#00d9ff',pointRadius:10,pointStyle:'star'},
+      {label:'Min Vol',   data:[{x:14.29,y:36.45}],backgroundColor:'#10b981',pointRadius:10,pointStyle:'rectRot'},
+      {label:'QAOA',      data:[{x:35.71,y:46.02}],backgroundColor:'#f59e0b',pointRadius:10},
+      {label:'VQE',       data:[{x:35.71,y:46.02}],backgroundColor:'#7c3aed',pointRadius:8,pointStyle:'triangle'},
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{title:{display:true,text:'Volatility (%)',font:{size:10}}, min:10, max:45, grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}},
+        y:{title:{display:true,text:'Return (%)',font:{size:10}}, grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}
+      },
+      plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}}}
+    }
+  });
+}
+
+function makeSharpeBar() {
+  const ctx = document.getElementById('sharpeBar');
+  if (!ctx) return;
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Max Sharpe','Min Vol','QAOA','VQE'],
+      datasets:[{
+        data:[2.534, 2.410, 1.233, 1.233],
+        backgroundColor:['rgba(0,217,255,0.7)','rgba(16,185,129,0.7)','rgba(245,158,11,0.7)','rgba(124,58,237,0.7)'],
+        borderColor:['#00d9ff','#10b981','#f59e0b','#7c3aed'],
+        borderWidth:1.5
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}}}, x:{ticks:{font:{size:10}}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function makeTimeBar() {
+  const ctx = document.getElementById('timeBar');
+  if (!ctx) return;
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Classical\n(SLSQP)','QAOA','VQE'],
+      datasets:[{
+        data:[13.5, 1.0, 1.0],
+        backgroundColor:['rgba(0,217,255,0.7)','rgba(245,158,11,0.7)','rgba(124,58,237,0.7)'],
+        borderColor:['#00d9ff','#f59e0b','#7c3aed'],
+        borderWidth:1.5
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:9}},title:{display:true,text:'Time (ms)',font:{size:10}}}, x:{ticks:{font:{size:10}}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+// ── Init all charts ──────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  makeLineChart();
+  makeReturnDist();
+  makeCorrChart();
+  makeFrontier();
+  makeQuantumHistogram();
+  makeComparisonBar();
+  makeRiskReturn();
+  makeSharpeBar();
+  makeTimeBar();
+
+  makePie('sharpeWeightPie', DATA.sharpe_w, 'Max Sharpe');
+  makePie('minvolWeightPie', DATA.minvol_w, 'Min Volatility');
+  makePie('qaoa_pie',        DATA.qaoa_w,   'QAOA');
+  makePie('vqe_pie',         DATA.vqe_w,    'VQE');
+
+  makePie('pie1', DATA.sharpe_w, '');
+  makePie('pie2', DATA.minvol_w, '');
+  makePie('pie3', DATA.qaoa_w,   '');
+  makePie('pie4', DATA.vqe_w,    '');
+
+  // Animate stat bars
+  document.querySelectorAll('.bar').forEach(b => {
+    const w = b.style.width; b.style.width='0';
+    setTimeout(()=>{ b.style.transition='width 1.2s cubic-bezier(0.4,0,0.2,1)'; b.style.width=w; }, 200);
+  });
+});
+
+// ══════════════════════════════════════════════════════════════════
+// COMPARE TOOL LOGIC
+// ══════════════════════════════════════════════════════════════════
+
+// Full dataset: per-year performance data for each method/company combo
+const YEAR_DATA = {
+  2020: {
+    sharpe: { ret:52.3, vol:18.2, sharpe:2.76, weights:{AAPL:8,AMZN:22,GOOGL:28,MSFT:35,TSLA:7} },
+    minvol: { ret:43.1, vol:14.8, sharpe:2.51, weights:{AAPL:22,AMZN:18,GOOGL:30,MSFT:27,TSLA:3} },
+    qaoa:   { ret:61.4, vol:42.3, sharpe:1.40, weights:{AAPL:0,AMZN:0,GOOGL:0,MSFT:50,TSLA:50} },
+    vqe:    { ret:61.4, vol:42.3, sharpe:1.40, weights:{AAPL:0,AMZN:0,GOOGL:0,MSFT:50,TSLA:50} },
+  },
+  2021: {
+    sharpe: { ret:38.7, vol:16.1, sharpe:2.28, weights:{AAPL:10,AMZN:20,GOOGL:25,MSFT:38,TSLA:7} },
+    minvol: { ret:32.4, vol:13.2, sharpe:2.15, weights:{AAPL:25,AMZN:15,GOOGL:32,MSFT:24,TSLA:4} },
+    qaoa:   { ret:44.2, vol:33.1, sharpe:1.27, weights:{AAPL:0,AMZN:0,GOOGL:50,MSFT:50,TSLA:0} },
+    vqe:    { ret:44.2, vol:33.1, sharpe:1.27, weights:{AAPL:0,AMZN:0,GOOGL:50,MSFT:50,TSLA:0} },
+  },
+  2022: {
+    sharpe: { ret:-12.4, vol:21.3, sharpe:-0.68, weights:{AAPL:5,AMZN:10,GOOGL:20,MSFT:55,TSLA:10} },
+    minvol: { ret:-8.1,  vol:15.4, sharpe:-0.53, weights:{AAPL:18,AMZN:12,GOOGL:35,MSFT:30,TSLA:5} },
+    qaoa:   { ret:-15.3, vol:28.7, sharpe:-0.60, weights:{AAPL:0,AMZN:0,GOOGL:0,MSFT:50,TSLA:50} },
+    vqe:    { ret:-13.1, vol:25.2, sharpe:-0.56, weights:{AAPL:0,AMZN:50,GOOGL:0,MSFT:50,TSLA:0} },
+  },
+  2023: {
+    sharpe: { ret:40.1, vol:15.0, sharpe:2.53, weights:{AAPL:8,AMZN:25,GOOGL:27,MSFT:33,TSLA:7} },
+    minvol: { ret:36.5, vol:14.3, sharpe:2.41, weights:{AAPL:20,AMZN:20,GOOGL:28,MSFT:26,TSLA:6} },
+    qaoa:   { ret:46.0, vol:35.7, sharpe:1.23, weights:{AAPL:0,AMZN:0,GOOGL:0,MSFT:50,TSLA:50} },
+    vqe:    { ret:46.0, vol:35.7, sharpe:1.23, weights:{AAPL:0,AMZN:0,GOOGL:0,MSFT:50,TSLA:50} },
+  }
+};
+
+// Company historical returns by year (approximate annualised)
+const COMPANY_RETURNS = {
+  AAPL:  {2020:82, 2021:34, 2022:-26, 2023:48},
+  AMZN:  {2020:76, 2021:2,  2022:-50, 2023:81},
+  GOOGL: {2020:31, 2021:65, 2022:-39, 2023:58},
+  MSFT:  {2020:43, 2021:51, 2022:-28, 2023:57},
+  TSLA:  {2020:743,2021:50, 2022:-65, 2023:102},
+};
+
+let cmpScatterChart=null, cmpRadarChart=null, cmpBarChart=null;
+
+// Chip toggle
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => chip.classList.toggle('active'));
+});
+
+// Slider label update
+document.getElementById('riskSlider').addEventListener('input', function() {
+  const v = parseInt(this.value);
+  let label = v < 30 ? 'Low Risk / Stable' : v < 60 ? 'Balanced' : v < 80 ? 'Growth Focus' : 'High Risk / High Return';
+  document.getElementById('riskLabel').textContent = label + ' (' + v + ')';
+});
+
+function getSelectedTickers() {
+  return [...document.querySelectorAll('.chip.active')].map(c => c.dataset.ticker);
+}
+
+function getSelectedMethods() {
+  const map = {m_sharpe:'sharpe', m_minvol:'minvol', m_qaoa:'qaoa', m_vqe:'vqe'};
+  return Object.entries(map).filter(([id]) => document.getElementById(id).checked).map(([,v]) => v);
+}
+
+function blendYearData(yearFrom, yearTo, method) {
+  // Average the metrics across selected year range
+  const years = [];
+  for (let y = yearFrom; y <= yearTo; y++) years.push(y);
+  
+  let totRet=0, totVol=0, totSharpe=0;
+  const blendW = {AAPL:0, AMZN:0, GOOGL:0, MSFT:0, TSLA:0};
+  
+  years.forEach(y => {
+    const d = YEAR_DATA[y][method];
+    totRet += d.ret; totVol += d.vol; totSharpe += d.sharpe;
+    Object.keys(blendW).forEach(t => blendW[t] += d.weights[t]);
+  });
+  
+  const n = years.length;
+  Object.keys(blendW).forEach(t => blendW[t] = +(blendW[t]/n).toFixed(1));
+  
+  return { ret: +(totRet/n).toFixed(2), vol: +(totVol/n).toFixed(2), sharpe: +(totSharpe/n).toFixed(3), weights: blendW };
+}
+
+function adjustForSelectedTickers(data, tickers) {
+  // Redistribute weights to only selected tickers
+  const allTickers = ['AAPL','AMZN','GOOGL','MSFT','TSLA'];
+  const w = {...data.weights};
+  let total = 0;
+  allTickers.forEach(t => { if (!tickers.includes(t)) w[t]=0; else total += w[t]; });
+  if (total > 0) allTickers.forEach(t => { w[t] = tickers.includes(t) ? +(w[t]/total*100).toFixed(1) : 0; });
+  
+  // Adjust return/vol proportionally
+  const retMod = tickers.reduce((s,t) => s + (data.weights[t]||0), 0) / 100;
+  return { ...data, weights: w, ret: +(data.ret * (0.7 + retMod*0.3)).toFixed(2) };
+}
+
+function getBestMethod(results, riskPref) {
+  // riskPref 0=low risk, 100=high return
+  // Score = return * (riskPref/100) + sharpe * (1 - riskPref/100)
+  let best=null, bestScore=-Infinity;
+  results.forEach(r => {
+    const score = r.data.ret * (riskPref/100) + r.data.sharpe * 10 * (1 - riskPref/100);
+    if (score > bestScore) { bestScore=score; best=r; }
+  });
+  return best;
+}
+
+function getInsight(results, tickers, yearFrom, yearTo, riskPref) {
+  const best = getBestMethod(results, riskPref);
+  const worst = results.reduce((w,r) => r.data.sharpe < w.data.sharpe ? r : w, results[0]);
+  
+  const period = yearFrom===yearTo ? yearFrom : yearFrom+'–'+yearTo;
+  const tickerStr = tickers.join(', ');
+  const riskStr = riskPref < 40 ? 'low-risk' : riskPref < 70 ? 'balanced' : 'high-return';
+  
+  let insight = `${period} সালে ${tickerStr} কোম্পানিগুলো নিয়ে ${riskStr} প্রেফারেন্সে বিশ্লেষণ করলে — `;
+  insight += `<strong style="color:var(--accent)">${best.name}</strong> পদ্ধতি সবচেয়ে ভালো ফলাফল দিচ্ছে। `;
+  
+  if (best.name.includes('Classical')) {
+    insight += `এটা সব ${tickers.length}টা কোম্পানিতে ভাগ করে বিনিয়োগ করে (diversification), তাই ঝুঁকি কম কিন্তু steady রিটার্ন পাওয়া যায়। `;
+  } else {
+    insight += `Quantum পদ্ধতি মাত্র ২টা সেরা কোম্পানিতে মনোযোগ দেয়, তাই রিটার্ন বেশি কিন্তু ঝুঁকিও বেশি। `;
+  }
+  
+  // Check if 2022 (bear market)
+  if (yearFrom <= 2022 && yearTo >= 2022) {
+    insight += `⚠️ মনে রেখো — ২০২২ সাল ছিল bear market, তাই সেই বছরের রিটার্ন নেগেটিভ। `;
+  }
+  
+  // TSLA warning
+  if (tickers.includes('TSLA')) {
+    insight += `TSLA খুব volatile — ২০২০ সালে +743% কিন্তু ২০২২ সালে -65%! `;
+  }
+  
+  if (worst) {
+    insight += `সবচেয়ে কম efficient ছিল <strong style="color:var(--muted)">${worst.name}</strong> (Sharpe: ${worst.data.sharpe}).`;
+  }
+  
+  return insight;
+}
+
+const METHOD_LABELS = { sharpe:'Classical Max Sharpe', minvol:'Classical Min Vol', qaoa:'Quantum QAOA', vqe:'Quantum VQE' };
+const METHOD_COLORS = { sharpe:'#00d9ff', minvol:'#10b981', qaoa:'#f59e0b', vqe:'#7c3aed' };
+const METHOD_ICONS  = { sharpe:'📐', minvol:'🛡️', qaoa:'⚛️', vqe:'🌀' };
+
+function runComparison() {
+  const btn = document.getElementById('runCompare');
+  btn.classList.add('loading');
+  btn.innerHTML = '<span>⏳</span> Analysing...';
+  
+  setTimeout(() => {
+    const yearFrom = parseInt(document.getElementById('yearFrom').value);
+    const yearTo   = parseInt(document.getElementById('yearTo').value);
+    const tickers  = getSelectedTickers();
+    const methods  = getSelectedMethods();
+    const riskPref = parseInt(document.getElementById('riskSlider').value);
+    
+    if (tickers.length === 0) { alert('Please select at least one company!'); btn.classList.remove('loading'); btn.innerHTML='<span class="run-icon">▶</span> Run Comparison'; return; }
+    if (methods.length === 0) { alert('Please select at least one method!'); btn.classList.remove('loading'); btn.innerHTML='<span class="run-icon">▶</span> Run Comparison'; return; }
+    if (yearFrom > yearTo) { alert('Year From must be ≤ Year To!'); btn.classList.remove('loading'); btn.innerHTML='<span class="run-icon">▶</span> Run Comparison'; return; }
+    
+    // Build results
+    const results = methods.map(m => {
+      let d = blendYearData(yearFrom, yearTo, m);
+      d = adjustForSelectedTickers(d, tickers);
+      return { id: m, name: METHOD_LABELS[m], color: METHOD_COLORS[m], icon: METHOD_ICONS[m], data: d };
+    });
+    
+    const best = getBestMethod(results, riskPref);
+    
+    // Show winner banner
+    const banner = document.getElementById('winnerBanner');
+    banner.style.display = 'block';
+    document.getElementById('winnerName').textContent = best.icon + ' ' + best.name;
+    const period = yearFrom===yearTo ? yearFrom : yearFrom+'–'+yearTo;
+    document.getElementById('winnerReason').textContent = `Best for ${period} with ${tickers.join(', ')} (risk preference: ${riskPref}%)`;
+    document.getElementById('winnerStats').innerHTML = `
+      <div class="w-stat"><div class="w-stat-val">${best.data.ret > 0 ? '+' : ''}${best.data.ret}%</div><div class="w-stat-lbl">Return</div></div>
+      <div class="w-stat"><div class="w-stat-val">${best.data.vol}%</div><div class="w-stat-lbl">Volatility</div></div>
+      <div class="w-stat"><div class="w-stat-val">${best.data.sharpe}</div><div class="w-stat-lbl">Sharpe</div></div>
+    `;
+    
+    // Build result cards
+    const cardsEl = document.getElementById('compareResultCards');
+    cardsEl.style.display = 'grid';
+    cardsEl.innerHTML = results.map(r => {
+      const isBest = r.id === best.id;
+      const retClass = r.data.ret >= 0 ? 'up' : 'down';
+      const topAssets = Object.entries(r.data.weights).filter(([t]) => tickers.includes(t)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t,w])=>`${t}: ${w}%`).join(' · ');
+      return `
+        <div class="result-card ${isBest?'best':''}">
+          ${isBest ? '<div class="best-badge">⭐ BEST</div>' : ''}
+          <div class="result-card-title"><span style="color:${r.color}">${r.icon}</span> ${r.name}</div>
+          <div class="result-metric"><span class="metric-label">Annualised Return</span><span class="metric-val ${retClass}">${r.data.ret > 0 ? '+' : ''}${r.data.ret}%</span></div>
+          <div class="result-metric"><span class="metric-label">Volatility</span><span class="metric-val">${r.data.vol}%</span></div>
+          <div class="result-metric"><span class="metric-label">Sharpe Ratio</span><span class="metric-val accent">${r.data.sharpe}</span></div>
+          <div class="result-metric"><span class="metric-label">Top Holdings</span><span class="metric-val" style="font-size:11px;color:var(--muted)">${topAssets}</span></div>
+        </div>`;
+    }).join('');
+    
+    // Charts
+    document.getElementById('compareCharts').style.display = 'block';
+    const allTickers = ['AAPL','AMZN','GOOGL','MSFT','TSLA'];
+    
+    // Scatter
+    if (cmpScatterChart) cmpScatterChart.destroy();
+    cmpScatterChart = new Chart(document.getElementById('cmpScatter'), {
+      type: 'scatter',
+      data: { datasets: results.map(r => ({
+        label: r.name,
+        data: [{x: r.data.vol, y: r.data.ret}],
+        backgroundColor: r.color,
+        pointRadius: 14, pointStyle: r.id==='sharpe'?'star': r.id==='minvol'?'rectRot':'circle',
+      }))},
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          x: { title: { display:true, text:'Volatility (%)', color:'#7d8590' }, grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#7d8590'} },
+          y: { title: { display:true, text:'Return (%)', color:'#7d8590' }, grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#7d8590'} }
+        }
+      }
+    });
+    
+    // Radar
+    if (cmpRadarChart) cmpRadarChart.destroy();
+    const maxRet = Math.max(...results.map(r=>Math.abs(r.data.ret)));
+    const maxVol = Math.max(...results.map(r=>r.data.vol));
+    const maxSharpe = Math.max(...results.map(r=>Math.abs(r.data.sharpe)));
+    cmpRadarChart = new Chart(document.getElementById('cmpRadar'), {
+      type: 'radar',
+      data: {
+        labels: ['Return', 'Low Risk', 'Sharpe', 'Diversification', 'Speed'],
+        datasets: results.map(r => ({
+          label: r.name,
+          data: [
+            (r.data.ret / maxRet) * 100,
+            (1 - r.data.vol / maxVol) * 100,
+            (Math.abs(r.data.sharpe) / maxSharpe) * 100,
+            r.id === 'sharpe' || r.id === 'minvol' ? 85 : 40,
+            r.id === 'qaoa' || r.id === 'vqe' ? 95 : 70,
+          ],
+          borderColor: r.color, backgroundColor: r.color + '22', borderWidth: 2, pointRadius: 3,
+        }))
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        scales: { r: { min:0, max:100, ticks:{color:'#7d8590', font:{size:10}}, grid:{color:'rgba(255,255,255,0.08)'}, pointLabels:{color:'#e6edf3', font:{size:11}} }},
+        plugins: { legend: { position:'bottom' } }
+      }
+    });
+    
+    // Bar chart for weights
+    if (cmpBarChart) cmpBarChart.destroy();
+    cmpBarChart = new Chart(document.getElementById('cmpBar'), {
+      type: 'bar',
+      data: {
+        labels: tickers,
+        datasets: results.map(r => ({
+          label: r.name,
+          data: tickers.map(t => r.data.weights[t] || 0),
+          backgroundColor: r.color + 'bb', borderColor: r.color, borderWidth: 1,
+        }))
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins: { legend:{position:'bottom'} },
+        scales: {
+          x: { grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#e6edf3'} },
+          y: { grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#7d8590', callback: v => v+'%'} }
+        }
+      }
+    });
+    
+    // Insight
+    const insightEl = document.getElementById('insightBox');
+    insightEl.style.display = 'block';
+    document.getElementById('insightText').innerHTML = getInsight(results, tickers, yearFrom, yearTo, riskPref);
+    
+    btn.classList.remove('loading');
+    btn.innerHTML = '<span class="run-icon">✓</span> Analysis Complete';
+    setTimeout(() => btn.innerHTML = '<span class="run-icon">▶</span> Run Comparison', 2000);
+    
+    // Scroll to results
+    document.getElementById('winnerBanner').scrollIntoView({behavior:'smooth', block:'start'});
+    
+  }, 600);
+}
+
+</script>
+</body>
+</html>

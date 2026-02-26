@@ -1,0 +1,30 @@
+# ─────────────────────────────────────────────────────────────────
+# Quantum Portfolio Optimisation — Requirements
+# ─────────────────────────────────────────────────────────────────
+# Install with:   pip install -r requirements.txt
+# ─────────────────────────────────────────────────────────────────
+
+# Core data & numerics
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Visualisation
+matplotlib>=3.7.0
+seaborn>=0.12.0
+pillow>=9.0.0          # required for saving animated GIFs
+
+# Classical optimisation
+scipy>=1.10.0
+
+# Quantum computing — Qiskit ecosystem
+qiskit>=1.0.0
+qiskit-aer>=0.14.0               # AerSimulator (fast statevector/shot simulator)
+qiskit-algorithms>=0.3.0         # QAOA, VQE, SamplingVQE, COBYLA/SPSA optimisers
+qiskit-optimization>=0.6.0       # QuadraticProgram, QUBO converter, MinimumEigenOptimizer
+
+# Optional: Plotly for interactive charts
+plotly>=5.15.0
+
+# Optional: Jupyter notebook support
+# jupyter>=1.0.0
+# ipywidgets>=8.0.0
